@@ -1319,6 +1319,8 @@ class UpdateWeightsFromTensorReqInput(BaseReq):
     abort_all_requests: bool = False
     # Optional: Update weight version along with weights
     weight_version: Optional[str] = None
+    # Whether to run process_weights_after_loading after loading (e.g. for MxFP8 MoE swizzle)
+    run_post_process: bool = False
 
 
 @dataclass

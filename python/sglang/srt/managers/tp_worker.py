@@ -159,6 +159,7 @@ class BaseTpWorker(ABC):
                 recv_req.serialized_named_tensors[self.tp_rank]
             ),
             load_format=recv_req.load_format,
+            run_post_process=recv_req.run_post_process,
         )
         return success, message
 

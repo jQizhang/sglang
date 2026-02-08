@@ -17,6 +17,7 @@ async def update_weights(
     device_mesh_key: str,
     device_mesh: DeviceMesh,
     load_format: Optional[str] = None,
+    run_post_process: bool = False,
 ):
     """
     Update weights for the inference engine.
@@ -30,6 +31,8 @@ async def update_weights(
         device_mesh_key: The key of the device mesh. Typically "tp" or "infer_tp"
         device_mesh: The device mesh.
         load_format: The format of the weights.
+        run_post_process: Whether to run process_weights_after_loading after loading.
+            Set to True on the last bucket to trigger post-processing (e.g. MxFP8 MoE swizzle).
     """
     infer_tp_size = device_mesh[device_mesh_key].mesh.size()[0]
     infer_tp_rank = device_mesh[device_mesh_key].get_local_rank()
@@ -96,6 +99,7 @@ async def update_weights(
                 for _ in range(infer_tp_size)
             ],
             load_format=load_format,
+            run_post_process=run_post_process,
         )
 
         return await engine.update_weights_from_tensor(update_weights_request)

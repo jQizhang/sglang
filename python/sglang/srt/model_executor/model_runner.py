@@ -1351,6 +1351,7 @@ class ModelRunner(ModelRunnerKVCacheMixin):
         self,
         named_tensors: List[Tuple[str, Union[torch.Tensor, "LocalSerializedTensor"]]],
         load_format: Optional[str] = None,
+        run_post_process: bool = False,
     ):
         monkey_patch_torch_reductions()
         if load_format == "flattened_bucket":
@@ -1376,7 +1377,29 @@ class ModelRunner(ModelRunnerKVCacheMixin):
             self.model.load_weights(named_tensors)
         else:
             raise NotImplementedError(f"Unknown load_format={load_format}")
+
+        if run_post_process:
+            self._run_post_process_weights()
+
         return True, "Success"
+
+    def _run_post_process_weights(self):
+        """Run process_weights_after_loading on all quantized modules.
+
+        This is needed after weight sync to re-apply post-loading transformations
+        (e.g. MxFP8 MoE scale swizzle) that are normally only performed during
+        initial model loading in DefaultModelLoader.load_weights_and_postprocess.
+        """
+        from sglang.srt.model_loader.loader import device_loading_context
+
+        target_device = torch.device("cuda", torch.cuda.current_device())
+        for _, module in self.model.named_modules():
+            quant_method = getattr(module, "quant_method", None)
+            if quant_method is not None:
+                with device_loading_context(module, target_device):
+                    quant_method.process_weights_after_loading(module)
+        if hasattr(self.model, "post_load_weights"):
+            self.model.post_load_weights()
 
     def _update_weights_from_flattened_bucket(
         self,
